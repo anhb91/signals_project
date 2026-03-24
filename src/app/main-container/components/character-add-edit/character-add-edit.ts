@@ -1,0 +1,57 @@
+import { Component, computed, inject, input, Signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { CustomInput } from '@app/components';
+import { emptyCharacter } from '@app/models';
+import { GlobalStore } from '@app/store';
+
+
+interface CharacterForm {
+  name: FormControl<string>;
+  image: FormControl<string>;
+}
+
+@Component({
+  selector: 'app-character-add-edit',
+  imports: [ReactiveFormsModule, CustomInput],
+  templateUrl: './character-add-edit.html',
+  styleUrl: './character-add-edit.css',
+})
+export class CharacterAddEdit {
+  id = input<number>();
+
+  readonly store = inject(GlobalStore);
+
+  characterToEdit = computed(
+    () => this.store.getCharacter(Number(this.id())) ?? emptyCharacter,
+  );
+
+  characterForm: Signal<FormGroup> = computed(
+    () =>
+      new FormGroup<CharacterForm>({
+        name: new FormControl(this.characterToEdit().name, {
+          nonNullable: true,
+          validators: [Validators.required],
+        }),
+        image: new FormControl(this.characterToEdit().image, {
+          nonNullable: true,
+          validators: [Validators.required],
+        }),
+      }),
+  );
+
+  onSubmit(): void {
+    if (this.characterForm().valid) {
+      const numericId = Number(this.id());
+      const character = {
+        ...(numericId ? { id: numericId } : {}),
+        ...this.characterForm().value,
+      };
+
+      const methodToUse = numericId ? 'updateCharacter' : 'addCharacter';
+
+      this.store[methodToUse](character);
+
+      this.characterForm().reset();
+    }
+  }
+}
